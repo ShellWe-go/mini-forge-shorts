@@ -1,0 +1,67 @@
+name: daily-short
+
+on:
+  schedule:
+    - cron: "30 3 * * *"   # 03:30 UTC = இலங்கை நேரம் காலை 09:00
+  workflow_dispatch:        # கைமுறையாகவும் இயக்கலாம் (Actions tab → Run workflow)
+
+permissions:
+  contents: write           # history.json commit + GitHub Release (Instagram/Facebook URL-க்கு)
+
+concurrency:
+  group: daily-short
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      COMPOSIO_API_KEY: ${{ secrets.COMPOSIO_API_KEY }}
+      COMPOSIO_USER_ID: ${{ vars.COMPOSIO_USER_ID || 'mini-forge' }}
+      FB_PAGE_ID: ${{ vars.FB_PAGE_ID }}
+      IG_USER_ID: ${{ vars.IG_USER_ID }}
+      PUBLISH: ${{ vars.PUBLISH || 'false' }}
+      ENABLE_YOUTUBE: ${{ vars.ENABLE_YOUTUBE || 'true' }}
+      ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
+      ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
+      YT_PRIVACY: ${{ vars.YT_PRIVACY || 'private' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: System packages (ffmpeg + தமிழ் எழுத்துரு)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-core fontconfig
+          fc-list | grep -i "Noto Sans Tamil" | head -1
+
+      - run: pip install -r requirements.txt
+
+      - name: Video உருவாக்கம் / பதிவேற்றம்
+        run: python -m shorts_bot.main
+
+      - name: Video-வை artifact-ஆகச் சேமி (draft சரிபார்க்க)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: short-${{ github.run_number }}
+          path: |
+            output/short.mp4
+            output/story.json
+            output/publish_report.json
+          retention-days: 14
+
+      - name: History commit (தலைப்பு மீண்டும் வராமல்)
+        if: success()
+        run: |
+          git config user.name "mini-forge-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add history.json
+          git diff --cached --quiet || (git commit -m "history: add title" && git push)
