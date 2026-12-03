@@ -17,7 +17,7 @@ def flag(name: str, default: bool = False) -> bool:
 
 # --- Gemini (script எழுத, இலவச tier) ---
 GEMINI_API_KEY = env("GEMINI_API_KEY")
-GEMINI_MODEL = env("GEMINI_MODEL", "gemini-2.5-flash")  # மாறியிருந்தால் இங்கே புதுப்பிக்கவும்
+GEMINI_MODEL = env("GEMINI_MODEL", "gemini-3.5-flash-lite")  # மாறியிருந்தால் இங்கே புதுப்பிக்கவும்
 
 # --- Channel ---
 CHANNEL_NAME = env("CHANNEL_NAME", "Mini Forge AI")
