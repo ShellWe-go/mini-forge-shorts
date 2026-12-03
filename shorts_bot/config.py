@@ -28,6 +28,18 @@ CHANNEL_BRIEF = env(
 )
 SCENES = int(env("SCENES", "6"))
 
+# --- தொடர் (series) முறை: story/ folder-ல் கோப்புகள் இருந்தால் episode வரிசையாக ---
+STORY_DIR = ROOT / "story"
+STATE_FILE = ROOT / "state.json"
+SERIES_TITLE = env("SERIES_TITLE", "ZAVIRO")
+# தொடர் முடிந்த பின் தினசரி தலைப்புகள் (AI Mechanical videos)
+TOPICS_BRIEF = env(
+    "TOPICS_BRIEF",
+    "இயந்திரங்கள் எப்படி வேலை செய்கின்றன என்பதை (engine, gears, pump, turbine, robot arm, "
+    "பொறியியல் அடிப்படைகள்) எளிய தமிழில், cartoon பாணி காட்சிகளுடன் விளக்கும் சிறு explainer videos. "
+    "ஒவ்வொன்றிலும் ஒரு இயந்திரம் அல்லது கொள்கை, ஒரு சுவாரஸ்யமான தகவல்.",
+)
+
 # --- படங்கள் ---
 IMAGE_PROVIDER = env("IMAGE_PROVIDER", "pollinations")  # pollinations | gemini (கட்டணம் தேவை)
 GEMINI_IMAGE_MODEL = env("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
