@@ -1,4 +1,6 @@
 """காட்சிப் படங்கள்: இலவச Pollinations (இயல்பு) அல்லது Gemini image (கட்டணம் தேவை)."""
+import os
+import random
 import time
 import urllib.parse
 from pathlib import Path
@@ -18,20 +20,31 @@ def _prompt(scene_prompt: str, character: str) -> str:
 
 
 def _pollinations(prompt: str, seed: int, dest: Path) -> None:
-    url = (
-        "https://image.pollinations.ai/prompt/"
-        + urllib.parse.quote(prompt)
-        + f"?width={config.IMG_W}&height={config.IMG_H}&seed={seed}&nologo=true"
-    )
-    for attempt in range(6):
-        r = requests.get(url, timeout=180)
-        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
-            dest.write_bytes(r.content)
-            return
-        wait = int(r.headers.get("Retry-After", config.IMAGE_GAP_SECONDS))
-        print(f"  படம்: HTTP {r.status_code}, {wait}s காத்திருந்து மீண்டும் ({attempt + 1}/6)")
-        time.sleep(max(wait, 15))
-    raise RuntimeError("Pollinations படம் தர மறுத்தது")
+    key = os.environ.get("POLLINATIONS_API_KEY", "").strip()
+    q = f"width={config.IMG_W}&height={config.IMG_H}&seed={seed}&nologo=true"
+    if key:  # சொந்த key இருந்தால் புதிய endpoint (IP வரம்பு இல்லை)
+        url = "https://gen.pollinations.ai/image/" + urllib.parse.quote(prompt) + "?" + q
+        headers = {"Authorization": f"Bearer {key}"}
+    else:  # இலவச, key இல்லாத முறை (IP வரம்பு உண்டு)
+        url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt) + "?" + q
+        headers = {}
+    tries = int(os.environ.get("IMAGE_MAX_TRIES", "15"))
+    for attempt in range(tries):
+        status = "?"
+        try:
+            r = requests.get(url, headers=headers, timeout=180)
+            status = r.status_code
+            if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
+                dest.write_bytes(r.content)
+                return
+            ra = r.headers.get("Retry-After", "")
+            wait = int(ra) if ra.isdigit() else config.IMAGE_GAP_SECONDS
+        except requests.RequestException as e:
+            status, wait = type(e).__name__, 30
+        wait = min(max(wait, 20), 120) + random.randint(0, 15)
+        print(f"  படம்: {status}, {wait}s காத்திருந்து மீண்டும் ({attempt + 1}/{tries})")
+        time.sleep(wait)
+    raise RuntimeError("Pollinations படம் தர மறுத்தது (பல முறை முயன்றும்)")
 
 
 def _gemini(prompt: str, dest: Path) -> None:
