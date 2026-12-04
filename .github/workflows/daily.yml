@@ -2,7 +2,7 @@ name: daily-short
 
 on:
   schedule:
-    - cron: "10 13 * * *"   # 13:10 UTC = இலங்கை மாலை 6:40 (video தயாராகி ~7:00 மணிக்கு பதிவேறும்)
+    - cron: "30 13 * * *"   # 13:10 UTC = இலங்கை மாலை 6:40 (video தயாராகி ~7:00 மணிக்கு பதிவேறும்)
   workflow_dispatch:        # கைமுறையாகவும் இயக்கலாம் (Actions tab → Run workflow)
 
 permissions:
