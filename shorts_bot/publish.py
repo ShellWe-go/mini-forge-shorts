@@ -15,6 +15,8 @@ from composio import Composio
 from . import config
 
 SLUG_YT = os.environ.get("SLUG_YT", "YOUTUBE_MULTIPART_UPLOAD_VIDEO")
+SLUG_YT_PLAYLIST = os.environ.get("SLUG_YT_PLAYLIST", "YOUTUBE_ADD_VIDEO_TO_PLAYLIST")
+SLUG_YT_THUMB = os.environ.get("SLUG_YT_THUMB", "YOUTUBE_UPDATE_THUMBNAIL")
 SLUG_FB = os.environ.get("SLUG_FB", "FACEBOOK_PUBLISH_PAGE_REEL")
 SLUG_IG_CREATE = os.environ.get("SLUG_IG_CREATE", "INSTAGRAM_POST_IG_USER_MEDIA")
 SLUG_IG_STATUS = os.environ.get("SLUG_IG_STATUS", "INSTAGRAM_GET_IG_MEDIA")
@@ -55,19 +57,112 @@ def make_public_url(video: Path) -> str:
 
 
 def caption(story: dict) -> str:
+    """Facebook/Instagram caption."""
     tags = " ".join(story["hashtags"])
     return f"{story['title_ta']}\n\n{story['description_ta']}\n\n{tags}"
 
 
-def post_youtube(c: Composio, video: Path, story: dict) -> dict:
-    return run_tool(c, SLUG_YT, {
+def yt_description(story: dict) -> str:
+    parts = [story["title_ta"], story["description_ta"]]
+    if story.get("summary_en"):
+        parts.append(story["summary_en"])
+    parts.append(" ".join(story["hashtags"]))
+    return "\n\n".join(p for p in parts if p).strip()[:4900]
+
+
+def build_tags(story: dict, limit: int = 450) -> list[str]:
+    """Hashtags + தமிழ்/ஆங்கில keywords; YouTube வரம்பு (≈500 எழுத்துகள்) தாண்டாமல்."""
+    raw = [t.lstrip("#") for t in story["hashtags"]] + story.get("keywords_en", []) + story.get("keywords_ta", [])
+    seen, tags, total = set(), [], 0
+    for t in raw:
+        t = str(t).strip().replace(",", " ")
+        if not t or len(t) > 30 or t.lower() in seen:
+            continue
+        if total + len(t) + 1 > limit:
+            break
+        seen.add(t.lower()); tags.append(t); total += len(t) + 1
+    return tags
+
+
+def find_video_id(data) -> str | None:
+    """Upload பதிலிலிருந்து YouTube video ID-ஐத் தேடும்."""
+    if isinstance(data, dict):
+        if data.get("kind") == "youtube#video" and isinstance(data.get("id"), str):
+            return data["id"]
+        for k in ("videoId", "video_id", "id"):
+            v = data.get(k)
+            if isinstance(v, str) and len(v) == 11:
+                return v
+        for v in data.values():
+            r = find_video_id(v)
+            if r:
+                return r
+    elif isinstance(data, list):
+        for v in data:
+            r = find_video_id(v)
+            if r:
+                return r
+    return None
+
+
+def tool_fields(c: Composio, slug: str) -> tuple[list[str], list[str]]:
+    """Tool-ன் (அனைத்து fields, கட்டாய fields)."""
+    for t in c.tools.get(config.COMPOSIO_USER_ID, tools=[slug]):
+        fn = t.get("function", t) if isinstance(t, dict) else t
+        params = fn.get("parameters", {}) if isinstance(fn, dict) else {}
+        return list(params.get("properties", {}).keys()), list(params.get("required", []))
+    return [], []
+
+
+def pick(fields: list[str], *needles: str, avoid: tuple[str, ...] = ()) -> str | None:
+    for f in fields:
+        low = f.lower().replace("_", "")
+        if all(n in low for n in needles) and not any(a in low for a in avoid):
+            return f
+    return None
+
+
+def post_youtube(c: Composio, video: Path, story: dict, thumb: Path | None = None) -> dict:
+    data = run_tool(c, SLUG_YT, {
         "videoFile": str(video.resolve()),
         "title": story["title_ta"][:95],
-        "description": caption(story),
+        "description": yt_description(story),
         "categoryId": config.YT_CATEGORY,
         "privacyStatus": config.YT_PRIVACY,
-        "tags": [t.lstrip("#") for t in story["hashtags"]],
+        "tags": build_tags(story),
     })
+    extras = {}
+    vid = find_video_id(data)
+    extras["video_id"] = vid
+    if not vid:
+        extras["warning"] = "video ID கிடைக்கவில்லை; playlist/thumbnail தவிர்க்கப்பட்டது"
+        return {"upload": data, "extras": extras}
+    if config.YT_PLAYLIST_ID:
+        try:
+            fields, _ = tool_fields(c, SLUG_YT_PLAYLIST)
+            f_vid = pick(fields, "video", "id") or pick(fields, "videoid")
+            f_pl = pick(fields, "playlist", "id", avoid=("item",)) or pick(fields, "playlist")
+            if not (f_vid and f_pl):
+                raise RuntimeError(f"fields பொருந்தவில்லை: {fields}")
+            run_tool(c, SLUG_YT_PLAYLIST, {f_vid: vid, f_pl: config.YT_PLAYLIST_ID})
+            extras["playlist"] = "ok"
+        except Exception as e:
+            extras["playlist"] = f"தோல்வி: {e}"
+            print("⚠️ playlist:", e)
+    if config.ENABLE_THUMBNAIL and thumb and thumb.exists():
+        try:
+            fields, _ = tool_fields(c, SLUG_YT_THUMB)
+            f_vid = pick(fields, "video", "id") or pick(fields, "videoid")
+            f_img = (pick(fields, "thumbnail", avoid=("id",)) or pick(fields, "image")
+                     or pick(fields, "media") or pick(fields, "file"))
+            if not (f_vid and f_img):
+                raise RuntimeError(f"fields பொருந்தவில்லை: {fields}")
+            run_tool(c, SLUG_YT_THUMB, {f_vid: vid, f_img: str(thumb.resolve())})
+            extras["thumbnail"] = "ok"
+        except Exception as e:
+            extras["thumbnail"] = f"தோல்வி: {e}"
+            print("⚠️ thumbnail:", e)
+    return {"upload": data, "extras": extras}
 
 
 def facebook_args(video_url: str, story: dict) -> dict:
@@ -109,14 +204,14 @@ def post_instagram(c: Composio, video_url: str, story: dict) -> dict:
     return run_tool(c, SLUG_IG_PUBLISH, {"ig_user_id": config.IG_USER_ID, "creation_id": creation_id})
 
 
-def publish_all(video: Path, story: dict) -> dict:
+def publish_all(video: Path, story: dict, thumb: Path | None = None) -> dict:
     c = client()
     report = {}
     need_url = config.ENABLE_FACEBOOK or config.ENABLE_INSTAGRAM
     url = make_public_url(video) if need_url else None
     jobs = []
     if config.ENABLE_YOUTUBE:
-        jobs.append(("youtube", lambda: post_youtube(c, video, story)))
+        jobs.append(("youtube", lambda: post_youtube(c, video, story, thumb)))
     if config.ENABLE_FACEBOOK:
         jobs.append(("facebook", lambda: post_facebook(c, url, story)))
     if config.ENABLE_INSTAGRAM:

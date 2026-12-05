@@ -82,3 +82,12 @@ def build_video(story: dict, images: list[Path], voices: list[tuple[Path, float]
     _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listfile),
           "-c", "copy", "-movflags", "+faststart", str(final.resolve())], workdir)
     return final
+
+
+def make_thumbnail(image: Path, dest: Path) -> Path:
+    """செங்குத்துப் படத்தை 1280x720 thumbnail ஆக (மங்கலான பின்னணியுடன்) மாற்றும்."""
+    vf = ("split[a][b];[a]scale=1280:720:force_original_aspect_ratio=increase,"
+          "crop=1280:720,boxblur=25[bg];[b]scale=-2:720[fg];[bg][fg]overlay=(W-w)/2:0")
+    _run(["ffmpeg", "-y", "-i", str(image.resolve()), "-filter_complex", vf,
+          "-frames:v", "1", "-q:v", "3", str(dest.resolve())], dest.parent.resolve())
+    return dest

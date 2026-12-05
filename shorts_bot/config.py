@@ -67,3 +67,7 @@ YT_PRIVACY = env("YT_PRIVACY", "private")  # private | unlisted | public
 YT_CATEGORY = env("YT_CATEGORY", "1")  # 1 = Film & Animation
 FB_PAGE_ID = env("FB_PAGE_ID")
 IG_USER_ID = env("IG_USER_ID")
+
+# --- YouTube கூடுதல் (தானாக) ---
+YT_PLAYLIST_ID = env("YT_PLAYLIST_ID")          # காலியாக இருந்தால் playlist-ல் சேர்க்காது
+ENABLE_THUMBNAIL = flag("ENABLE_THUMBNAIL", True)  # (channel phone-verify செய்யப்பட்டிருக்க வேண்டும்)

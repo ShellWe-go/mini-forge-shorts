@@ -24,6 +24,9 @@ JSON மட்டும் தரவும், இந்த வடிவில�
   "title_ta": "தலைப்பு (60 எழுத்துகளுக்குள்)",
   "description_ta": "2-3 வரி விளக்கம்",
   "hashtags": ["#Shorts", "..."],
+  "keywords_ta": ["தமிழ் keyword", "... (8-10 தமிழ் சொற்றொடர்கள்)"],
+  "keywords_en": ["tamil cartoon", "... (10-12 English search keywords, 1-3 words each)"],
+  "summary_en": "1-2 sentence English summary of the video",
   "character_en": "...",
   "scenes": [{{"narration_ta": "...", "image_prompt_en": "..."}}]
 }}"""
@@ -61,6 +64,9 @@ def validate(story: dict) -> dict:
         story["hashtags"].insert(0, "#Shorts")
     story.setdefault("character_en", "a cute friendly cartoon character")
     story.setdefault("description_ta", "")
+    story.setdefault("keywords_ta", [])
+    story.setdefault("keywords_en", [])
+    story.setdefault("summary_en", "")
     return story
 
 
@@ -112,6 +118,9 @@ JSON மட்டும்:
   "title_ta": "{series} - Episode {n}: <சிறு தலைப்பு> (70 எழுத்துகளுக்குள்)",
   "description_ta": "2-3 வரி விளக்கம்",
   "hashtags": ["#Shorts", "#{series}", "..."],
+  "keywords_ta": ["தமிழ் keyword", "... (8-10 தமிழ் சொற்றொடர்கள்)"],
+  "keywords_en": ["tamil cartoon", "... (10-12 English search keywords, 1-3 words each)"],
+  "summary_en": "1-2 sentence English summary of the video",
   "recap_ta": "இந்த episode-ல் நடந்ததின் 1-2 வரிச் சுருக்கம்",
   "scenes": [{{"narration_ta": "...", "image_prompt_en": "..."}}]
 }}"""

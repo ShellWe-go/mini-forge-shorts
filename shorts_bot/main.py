@@ -36,13 +36,18 @@ def main() -> int:
     print("   video தயார்:", final)
 
     story_mod.save_title(story["title_ta"])
+    thumb = None
+    try:
+        thumb = video.make_thumbnail(imgs[0], config.OUT_DIR / "thumb.jpg")
+    except Exception as e:  # thumbnail தோல்வி video-வைத் தடுக்காது
+        print("thumbnail உருவாக்க முடியவில்லை:", e)
 
     if not config.PUBLISH:
         print("PUBLISH=false → பதிவேற்றம் இல்லை (draft). Actions artifact-ல் video-வைப் பார்க்கவும்.")
         return 0
 
     from . import publish
-    report = publish.publish_all(final, story)
+    report = publish.publish_all(final, story, thumb)
     (config.OUT_DIR / "publish_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     ok = bool(report) and all(v["ok"] for v in report.values())
