@@ -2,7 +2,7 @@ name: daily-short
 
 on:
   schedule:
-    - cron: "30 13 * * *"   # 13:10 UTC = இலங்கை மாலை 6:40 (video தயாராகி ~7:00 மணிக்கு பதிவேறும்)
+    - cron: "30 13 * * *"   # 13:30 UTC = இலங்கை இரவு 7:00 (video ~7:10-க்குப் பதிவேறும்)
   workflow_dispatch:        # கைமுறையாகவும் இயக்கலாம் (Actions tab → Run workflow)
 
 permissions:
@@ -27,6 +27,9 @@ jobs:
       ENABLE_FACEBOOK: ${{ vars.ENABLE_FACEBOOK || 'false' }}
       ENABLE_INSTAGRAM: ${{ vars.ENABLE_INSTAGRAM || 'false' }}
       YT_PRIVACY: ${{ vars.YT_PRIVACY || 'private' }}
+      YT_PLAYLIST_ID: ${{ vars.YT_PLAYLIST_ID }}
+      ENABLE_THUMBNAIL: ${{ vars.ENABLE_THUMBNAIL || 'true' }}
+      POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
